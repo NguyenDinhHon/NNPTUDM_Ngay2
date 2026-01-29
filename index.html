@@ -112,9 +112,9 @@
             border-radius: 6px;
         }
         .btn-action {
-            width: 34px;
+            min-width: 34px;
             height: 34px;
-            padding: 0;
+            padding: 0 0.5rem;
             border-radius: 8px;
             display: inline-flex;
             align-items: center;
@@ -122,6 +122,7 @@
             border: 1px solid var(--border);
             background: var(--surface);
             color: var(--text-muted);
+            font-size: 0.8rem;
         }
         .btn-action:hover {
             background: var(--primary-light);
@@ -169,6 +170,64 @@
         }
         .btn-confirm-delete:hover { background: var(--danger-hover); color: #fff; }
         #emptyState { padding: 3rem 1.5rem; color: var(--text-muted); }
+        /* Sản phẩm đã xóa mềm: màu sắc và hiệu ứng chuyên nghiệp */
+        tr.row-deleted {
+            background: linear-gradient(90deg, rgba(254, 226, 226, 0.5) 0%, rgba(248, 250, 252, 0.6) 100%) !important;
+            border-left: 4px solid #dc2626;
+            position: relative;
+            transition: background 0.3s ease, border-color 0.3s ease, opacity 0.3s ease;
+        }
+        tr.row-deleted:hover {
+            background: linear-gradient(90deg, rgba(254, 202, 202, 0.45) 0%, rgba(241, 245, 249, 0.55) 100%) !important;
+        }
+        tr.row-deleted td {
+            text-decoration: line-through;
+            color: #64748b;
+            opacity: 0.85;
+            transition: opacity 0.25s ease;
+        }
+        tr.row-deleted td:first-of-type {
+            position: relative;
+        }
+        tr.row-deleted .badge-category {
+            text-decoration: line-through;
+            background: rgba(248, 113, 113, 0.2);
+            color: #b91c1c;
+        }
+        tr.row-deleted img {
+            opacity: 0.5;
+            filter: grayscale(60%);
+            transition: filter 0.3s ease, opacity 0.3s ease;
+        }
+        tr.row-deleted:hover img {
+            filter: grayscale(40%);
+            opacity: 0.65;
+        }
+        .badge-deleted {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
+        }
+        /* Comments */
+        .comment-item { border-bottom: 1px solid var(--border); padding: 0.6rem 0; transition: background 0.2s ease, opacity 0.2s ease; }
+        .comment-item.deleted {
+            opacity: 0.75;
+            background: linear-gradient(90deg, rgba(254, 226, 226, 0.25) 0%, transparent 100%);
+            border-left: 3px solid #fca5a5;
+            padding-left: 0.5rem;
+            margin-left: -0.5rem;
+            border-radius: 0 6px 6px 0;
+        }
+        .comment-item.deleted .comment-content { text-decoration: line-through; color: #94a3b8; }
     </style>
 </head>
 <body>
@@ -230,7 +289,8 @@
                                     <th>Danh mục</th>
                                     <th>Giá</th>
                                     <th>Mô tả</th>
-                                    <th style="width: 100px;">Thao tác</th>
+                                    <th style="width: 90px;">Bình luận</th>
+                                    <th style="width: 110px;">Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody id="product-list"></tbody>
@@ -257,6 +317,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="productId" value="">
+                    <p class="small text-muted mb-2" id="productIdHint">Khi thêm mới, ID được gán tự động (maxId + 1), lưu dạng chuỗi.</p>
                     <div class="mb-3">
                         <label for="productTitle" class="form-label">Tên sản phẩm</label>
                         <input type="text" class="form-control" id="productTitle" placeholder="Nhập tên..." required>
@@ -304,6 +365,63 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
                     <button type="button" class="btn btn-confirm-delete" id="btnConfirmDelete">Xóa</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Bình luận (Comments) -->
+    <div class="modal fade" id="modalComments" tabindex="-1" aria-labelledby="modalCommentsLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalCommentsLabel">Bình luận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Thêm bình luận</label>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-4">
+                                <input type="text" class="form-control form-control-sm" id="commentAuthor" placeholder="Tên người bình luận">
+                            </div>
+                            <div class="col">
+                                <input type="text" class="form-control form-control-sm" id="commentContent" placeholder="Nội dung bình luận...">
+                            </div>
+                            <div class="col-auto">
+                                <button type="button" class="btn btn-primary-custom btn-sm" id="btnAddComment">Thêm</button>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <div id="commentsList" class="small"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sửa bình luận -->
+    <div class="modal fade" id="modalEditComment" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sửa bình luận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editCommentId" value="">
+                    <div class="mb-2">
+                        <label class="form-label small">Người bình luận</label>
+                        <input type="text" class="form-control form-control-sm" id="editCommentAuthor" placeholder="Tên">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Nội dung</label>
+                        <input type="text" class="form-control form-control-sm" id="editCommentContent" placeholder="Nội dung">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary-custom btn-sm" id="btnSaveComment">Lưu</button>
                 </div>
             </div>
         </div>

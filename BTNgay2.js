@@ -1,6 +1,9 @@
 (function () {
     'use strict';
 
+    /** Base URL json-server (mặc định port 3000) */
+    const API_BASE = 'http://localhost:3000';
+
     const productListEl = document.getElementById('product-list');
     const statusEl = document.getElementById('status');
     const emptyStateEl = document.getElementById('emptyState');
@@ -8,7 +11,7 @@
     const searchInputEl = document.getElementById('searchInput');
     const tableWrapperEl = document.getElementById('tableWrapper');
 
-    /** Danh sách gốc từ db.json */
+    /** Danh sách gốc từ API / db */
     let allProducts = [];
     /** Sắp xếp hiện tại: { sort: 'name'|'price'|'category', dir: 'asc'|'desc' } */
     let currentSort = { sort: 'name', dir: 'asc' };
@@ -16,15 +19,40 @@
     let currentPage = 1;
 
     /**
-     * Gọi API (file db.json) và trả về dữ liệu dạng mảng sản phẩm
+     * Gọi API json-server (GET /products) hoặc fallback db.json
      */
     async function loadData() {
-        const res = await fetch('db.json');
-        if (!res.ok) {
-            throw new Error('Không thể tải db.json. Hãy chạy qua local server (vd: Live Server, npx serve).');
+        let res = await fetch(API_BASE + '/products');
+        let data;
+        if (res.ok) {
+            data = await res.json();
+        } else {
+            res = await fetch('db.json');
+            if (!res.ok) throw new Error('Không thể tải dữ liệu. Hãy chạy json-server (port 3000) hoặc mở qua local server.');
+            data = await res.json();
         }
-        const data = await res.json();
-        return Array.isArray(data) ? data : [data];
+        let list = Array.isArray(data) ? data : (data && Array.isArray(data.products) ? data.products : [data]);
+        /* Chuẩn hóa: id là chuỗi, comments có id chuỗi và isDeleted, product có isDeleted (xóa mềm) */
+        list = list.map(function (p) {
+            return Object.assign({}, p, {
+                id: String(p.id),
+                comments: Array.isArray(p.comments) ? p.comments.map(function (c) { return Object.assign({}, c, { id: String(c.id), isDeleted: !!c.isDeleted }); }) : [],
+                isDeleted: !!p.isDeleted
+            });
+        });
+        return list;
+    }
+
+    /**
+     * Gửi PATCH lên json-server để cập nhật db
+     */
+    async function apiPatchProduct(id, body) {
+        const res = await fetch(API_BASE + '/products/' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('Không cập nhật được db: ' + (res.statusText || res.status));
     }
 
     /**
@@ -127,28 +155,45 @@
     }
 
     /**
-     * Tạo một dòng <tr> cho sản phẩm trong bảng (có nút Sửa / Xóa)
+     * Tạo một dòng <tr> cho sản phẩm trong bảng (có Bình luận, Sửa, Xóa mềm)
      */
     function createProductRow(product) {
         const tr = document.createElement('tr');
+        if (product.isDeleted) tr.classList.add('row-deleted');
         const imgUrl = product.images && product.images[0]
             ? product.images[0]
-            : 'https://placehold.co/60x60?text=No+Image';
+            : '';
+        var defaultImg = 'https://picsum.photos/seed/' + String(product.id).replace(/[^a-z0-9]/gi, '') + '/60/60';
+        var finalFallback = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><rect fill="#e2e8f0" width="60" height="60"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-size="10">No image</text></svg>');
         const categoryName = product.category && product.category.name ? product.category.name : 'N/A';
         const price = typeof product.price === 'number' ? product.price : parseFloat(product.price) || 0;
         const pid = escapeHtml(String(product.id));
+        const comments = product.comments || [];
+        const countActive = comments.filter(function (c) { return !c.isDeleted; }).length;
 
+        const deletedBadge = product.isDeleted ? '<span class="badge-deleted me-2">Đã xóa</span>' : '';
         tr.innerHTML =
-            '<td><img src="' + escapeHtml(imgUrl) + '" alt="" loading="lazy"></td>' +
+            '<td><img src="' + (imgUrl ? escapeHtml(imgUrl) : defaultImg) + '" alt="" loading="lazy" data-fallback="' + escapeHtml(defaultImg) + '" data-final="' + escapeHtml(finalFallback) + '"></td>' +
             '<td>' + pid + '</td>' +
-            '<td>' + escapeHtml(product.title || '') + '</td>' +
+            '<td>' + deletedBadge + escapeHtml(product.title || '') + '</td>' +
             '<td><span class="badge-category">' + escapeHtml(categoryName) + '</span></td>' +
             '<td class="fw-semibold text-success">' + formatPrice(price) + '</td>' +
             '<td class="text-desc" title="' + escapeHtml(product.description || '') + '">' + escapeHtml(product.description || '') + '</td>' +
+            '<td><button type="button" class="btn-action btn-comments" title="Bình luận">💬 ' + comments.length + '</button></td>' +
             '<td><div class="d-flex gap-1">' +
-            '<button type="button" class="btn-action btn-edit" data-product-id="' + pid + '" title="Sửa">✎</button>' +
-            '<button type="button" class="btn-action btn-delete" data-product-id="' + pid + '" title="Xóa">🗑</button>' +
+            '<button type="button" class="btn-action btn-edit" title="Sửa">✎</button>' +
+            '<button type="button" class="btn-action btn-delete" title="Xóa">Xóa</button>' +
             '</div></td>';
+        var img = tr.querySelector('td img');
+        if (img) {
+            img.onerror = function () {
+                var fb = this.getAttribute('data-fallback');
+                var fin = this.getAttribute('data-final');
+                if (fb && this.src !== fb) this.src = fb;
+                else if (fin) { this.onerror = null; this.src = fin; }
+            };
+        }
+        tr.querySelector('.btn-comments').addEventListener('click', function () { openCommentsModal(product); });
         tr.querySelector('.btn-edit').addEventListener('click', function () { openEditModal(product); });
         tr.querySelector('.btn-delete').addEventListener('click', function () { openDeleteModal(product); });
         return tr;
@@ -340,6 +385,8 @@
     function openAddModal() {
         document.getElementById('modalProductLabel').textContent = 'Thêm sản phẩm';
         document.getElementById('productId').value = '';
+        const hint = document.getElementById('productIdHint');
+        if (hint) hint.classList.remove('d-none');
         document.getElementById('productTitle').value = '';
         document.getElementById('productSlug').value = '';
         document.getElementById('productPrice').value = '';
@@ -357,7 +404,9 @@
      */
     function openEditModal(product) {
         document.getElementById('modalProductLabel').textContent = 'Sửa sản phẩm';
-        document.getElementById('productId').value = product.id;
+        document.getElementById('productId').value = String(product.id);
+        const hint = document.getElementById('productIdHint');
+        if (hint) hint.classList.add('d-none');
         document.getElementById('productTitle').value = product.title || '';
         document.getElementById('productSlug').value = product.slug || '';
         document.getElementById('productPrice').value = product.price ?? '';
@@ -371,9 +420,9 @@
     }
 
     /**
-     * Lưu sản phẩm (Thêm mới hoặc Cập nhật)
+     * Lưu sản phẩm (Thêm mới hoặc Cập nhật) và đồng bộ lên db
      */
-    function saveProduct() {
+    async function saveProduct() {
         const idEl = document.getElementById('productId');
         const title = (document.getElementById('productTitle') && document.getElementById('productTitle').value) || '';
         const slug = (document.getElementById('productSlug') && document.getElementById('productSlug').value) || title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -394,7 +443,7 @@
         const now = new Date().toISOString();
 
         if (productId) {
-            const idx = allProducts.findIndex(function (p) { return String(p.id) === productId; });
+            const idx = allProducts.findIndex(function (p) { return String(p.id) === String(productId); });
             if (idx !== -1) {
                 allProducts[idx] = Object.assign({}, allProducts[idx], {
                     title: title.trim(),
@@ -405,12 +454,20 @@
                     images: imageUrl ? [imageUrl] : (allProducts[idx].images || []),
                     updatedAt: now
                 });
-                setStatus('Đã cập nhật sản phẩm.', 'success');
+                if (!allProducts[idx].comments) allProducts[idx].comments = [];
+                if (allProducts[idx].isDeleted === undefined) allProducts[idx].isDeleted = false;
+                try {
+                    await apiPatchProduct(productId, { title: allProducts[idx].title, slug: allProducts[idx].slug, price: allProducts[idx].price, description: allProducts[idx].description, category: allProducts[idx].category, images: allProducts[idx].images, updatedAt: now });
+                    setStatus('Đã cập nhật sản phẩm và db.', 'success');
+                } catch (err) {
+                    setStatus(err.message || 'Cập nhật xong nhưng không ghi được db.', 'error');
+                }
             }
         } else {
-            const maxId = allProducts.length ? Math.max.apply(null, allProducts.map(function (p) { return parseInt(p.id, 10) || 0; })) : 0;
-            allProducts.push({
-                id: maxId + 1,
+            /* ID tự tăng: maxId + 1, lưu dạng chuỗi; khi tạo mới không nhập ID */
+            const maxId = allProducts.length ? Math.max.apply(null, allProducts.map(function (p) { return parseInt(String(p.id), 10) || 0; })) : 0;
+            const newProduct = {
+                id: String(maxId + 1),
                 title: title.trim(),
                 slug: slug.trim() || title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
                 price: price,
@@ -418,9 +475,20 @@
                 category: category,
                 images: imageUrl ? [imageUrl] : ['https://placehold.co/600x400?text=No+Image'],
                 creationAt: now,
-                updatedAt: now
-            });
-            setStatus('Đã thêm sản phẩm mới.', 'success');
+                updatedAt: now,
+                comments: [],
+                isDeleted: false
+            };
+            try {
+                const res = await fetch(API_BASE + '/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newProduct) });
+                if (!res.ok) throw new Error('Không thêm được vào db: ' + (res.statusText || res.status));
+                const created = await res.json();
+                allProducts.push(Object.assign({}, newProduct, { id: String(created.id || newProduct.id) }));
+                setStatus('Đã thêm sản phẩm và cập nhật db.', 'success');
+            } catch (err) {
+                allProducts.push(newProduct);
+                setStatus(err.message || 'Đã thêm nhưng không ghi được db.', 'error');
+            }
         }
 
         const modalEl = document.getElementById('modalProduct');
@@ -441,19 +509,184 @@
     }
 
     /**
-     * Xác nhận xóa sản phẩm
+     * Xác nhận xóa mềm sản phẩm (gán isDeleted: true và PATCH lên db)
      */
-    function confirmDelete() {
+    async function confirmDelete() {
         if (deleteProductId == null) return;
         const id = deleteProductId;
         deleteProductId = null;
-        const idx = allProducts.findIndex(function (p) { return p.id === id || String(p.id) === String(id); });
-        if (idx !== -1) {
-            allProducts.splice(idx, 1);
-            setStatus('Đã xóa sản phẩm.', 'success');
-        }
+        const product = allProducts.find(function (p) { return String(p.id) === String(id); });
         const modalEl = document.getElementById('modalDelete');
         if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getInstance(modalEl).hide();
+        if (product) {
+            product.isDeleted = true;
+            try {
+                await apiPatchProduct(id, { isDeleted: true });
+                setStatus('Đã xóa sản phẩm và cập nhật db.', 'success');
+            } catch (err) {
+                setStatus(err.message || 'Xóa xong nhưng không cập nhật được db.', 'error');
+            }
+        }
+        renderProducts();
+    }
+
+    /** Sản phẩm đang mở modal bình luận */
+    let currentProductForComments = null;
+    /** Comment đang sửa (trong modal sửa) */
+    let currentCommentEdit = null;
+
+    /**
+     * Mở modal Bình luận của sản phẩm
+     */
+    function openCommentsModal(product) {
+        currentProductForComments = product;
+        if (!product.comments) product.comments = [];
+        document.getElementById('modalCommentsLabel').textContent = 'Bình luận: ' + (product.title || '');
+        document.getElementById('commentAuthor').value = '';
+        document.getElementById('commentContent').value = '';
+        renderCommentsList();
+        const modalEl = document.getElementById('modalComments');
+        if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    /**
+     * Render danh sách bình luận trong modal
+     */
+    function renderCommentsList() {
+        const listEl = document.getElementById('commentsList');
+        if (!listEl || !currentProductForComments) return;
+        const comments = currentProductForComments.comments || [];
+        if (comments.length === 0) {
+            listEl.innerHTML = '<p class="text-muted mb-0">Chưa có bình luận nào.</p>';
+            return;
+        }
+        listEl.innerHTML = '';
+        comments.forEach(function (c) {
+            const div = document.createElement('div');
+            div.className = 'comment-item d-flex justify-content-between align-items-start gap-2' + (c.isDeleted ? ' deleted' : '');
+            const content = escapeHtml((c.content || '').trim() || '(Trống)');
+            const author = escapeHtml(c.author || 'Ẩn danh');
+            const date = c.createdAt ? new Date(c.createdAt).toLocaleString('vi-VN') : '';
+            const cid = escapeHtml(String(c.id));
+            div.innerHTML =
+                '<div class="flex-grow-1">' +
+                '<span class="text-muted me-1">#' + cid + '</span>' +
+                '<span class="comment-content">' + content + '</span>' +
+                ' <span class="text-muted">— ' + author + (date ? ' · ' + date : '') + '</span>' +
+                '</div>' +
+                '<div class="d-flex gap-1">' +
+                (c.isDeleted
+                    ? '<button type="button" class="btn-action btn-sm btn-restore-comment" title="Khôi phục">↩ Khôi phục</button>'
+                    : '<button type="button" class="btn-action btn-sm btn-edit-comment" title="Sửa">✎</button><button type="button" class="btn-action btn-sm btn-delete-comment" title="Xóa">Xóa</button>') +
+                '</div>';
+            if (c.isDeleted) {
+                div.querySelector('.btn-restore-comment').addEventListener('click', function () { restoreComment(currentProductForComments, c); });
+            } else {
+                div.querySelector('.btn-edit-comment').addEventListener('click', function () { openEditCommentModal(currentProductForComments, c); });
+                div.querySelector('.btn-delete-comment').addEventListener('click', function () { deleteCommentSoft(currentProductForComments, c); });
+            }
+            listEl.appendChild(div);
+        });
+    }
+
+    /**
+     * Đồng bộ comments của sản phẩm lên db (PATCH)
+     */
+    async function syncProductComments(product) {
+        const id = product && product.id;
+        if (id == null) return;
+        await apiPatchProduct(String(id), { comments: product.comments || [] });
+    }
+
+    /**
+     * Thêm bình luận mới và cập nhật db
+     */
+    async function addComment() {
+        if (!currentProductForComments) return;
+        const author = (document.getElementById('commentAuthor') && document.getElementById('commentAuthor').value) || 'Ẩn danh';
+        const content = (document.getElementById('commentContent') && document.getElementById('commentContent').value) || '';
+        if (!content.trim()) { alert('Vui lòng nhập nội dung bình luận.'); return; }
+        const comments = currentProductForComments.comments || [];
+        const maxId = comments.length ? Math.max.apply(null, comments.map(function (c) { return parseInt(String(c.id), 10) || 0; })) : 0;
+        const now = new Date().toISOString();
+        comments.push({
+            id: String(maxId + 1),
+            author: author.trim(),
+            content: content.trim(),
+            createdAt: now,
+            updatedAt: now,
+            isDeleted: false
+        });
+        document.getElementById('commentContent').value = '';
+        document.getElementById('commentAuthor').value = '';
+        try {
+            await syncProductComments(currentProductForComments);
+        } catch (err) {
+            setStatus(err.message || 'Không cập nhật được db.', 'error');
+        }
+        renderCommentsList();
+        renderProducts();
+    }
+
+    /**
+     * Mở modal Sửa bình luận
+     */
+    function openEditCommentModal(product, comment) {
+        currentCommentEdit = { product: product, comment: comment };
+        document.getElementById('editCommentId').value = comment.id;
+        document.getElementById('editCommentAuthor').value = comment.author || '';
+        document.getElementById('editCommentContent').value = comment.content || '';
+        const modalEl = document.getElementById('modalEditComment');
+        if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    /**
+     * Lưu bình luận đã sửa (Update comment) và cập nhật db
+     */
+    async function saveComment() {
+        if (!currentCommentEdit) return;
+        const author = (document.getElementById('editCommentAuthor') && document.getElementById('editCommentAuthor').value) || 'Ẩn danh';
+        const content = (document.getElementById('editCommentContent') && document.getElementById('editCommentContent').value) || '';
+        currentCommentEdit.comment.author = author.trim();
+        currentCommentEdit.comment.content = content.trim();
+        currentCommentEdit.comment.updatedAt = new Date().toISOString();
+        const product = currentCommentEdit.product;
+        currentCommentEdit = null;
+        const modalEl = document.getElementById('modalEditComment');
+        if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getInstance(modalEl).hide();
+        try {
+            await syncProductComments(product);
+        } catch (err) {
+            setStatus(err.message || 'Không cập nhật được db.', 'error');
+        }
+        renderCommentsList();
+    }
+
+    /**
+     * Xóa mềm bình luận (Delete - soft: isDeleted: true) và cập nhật db
+     */
+    async function deleteCommentSoft(product, comment) {
+        comment.isDeleted = true;
+        try {
+            await syncProductComments(product);
+        } catch (err) {
+            setStatus(err.message || 'Không cập nhật được db.', 'error');
+        }
+        renderCommentsList();
+        renderProducts();
+    }
+
+    /**
+     * Khôi phục bình luận đã xóa mềm (isDeleted: false) và cập nhật db
+     */
+    async function restoreComment(product, comment) {
+        comment.isDeleted = false;
+        try {
+            await syncProductComments(product);
+        } catch (err) {
+            setStatus(err.message || 'Không cập nhật được db.', 'error');
+        }
+        renderCommentsList();
         renderProducts();
     }
 
@@ -483,6 +716,10 @@
             if (btnSave) btnSave.addEventListener('click', saveProduct);
             const btnConfirmDelete = document.getElementById('btnConfirmDelete');
             if (btnConfirmDelete) btnConfirmDelete.addEventListener('click', confirmDelete);
+            const btnAddComment = document.getElementById('btnAddComment');
+            if (btnAddComment) btnAddComment.addEventListener('click', addComment);
+            const btnSaveComment = document.getElementById('btnSaveComment');
+            if (btnSaveComment) btnSaveComment.addEventListener('click', saveComment);
         } catch (err) {
             setStatus(err.message || 'Có lỗi xảy ra.', 'error');
             if (emptyStateEl) {

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng quản lý sản phẩm</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0d9488;
+            --primary-hover: #0f766e;
+            --primary-light: rgba(13, 148, 136, 0.08);
+            --surface: #ffffff;
+            --surface-elevated: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --radius: 10px;
+            --shadow: 0 1px 3px rgba(0,0,0,.06);
+            --shadow-lg: 0 10px 40px -10px rgba(0,0,0,.12);
+        }
+        * { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(160deg, #f0fdfa 0%, #f8fafc 50%, #f1f5f9 100%);
+            min-height: 100vh;
+            color: var(--text);
+        }
+        .container { max-width: 1200px; }
+        .page-header {
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 1rem 1.25rem;
+            border: 1px solid var(--border);
+        }
+        .page-header h1 { font-size: 1.35rem; font-weight: 700; color: var(--text); }
+        .btn-primary-custom {
+            background: var(--primary);
+            border: none;
+            color: #fff;
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(13, 148, 136, .3);
+        }
+        .btn-primary-custom:hover {
+            background: var(--primary-hover);
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(13, 148, 136, .35);
+        }
+        .card-filter {
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+        .card-filter .form-control:focus, .card-filter .form-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        .card-table {
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        .table thead th {
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            padding: 0.85rem 1rem;
+            border: none;
+        }
+        .table tbody tr {
+            border-bottom: 1px solid var(--border);
+        }
+        .table tbody tr:hover {
+            background: var(--primary-light);
+        }
+        .table td { padding: 0.85rem 1rem; vertical-align: middle; }
+        .table img {
+            max-width: 56px;
+            height: 56px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .text-desc {
+            max-width: 240px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+        .badge-category {
+            background: var(--primary-light);
+            color: var(--primary-hover);
+            font-weight: 500;
+            padding: 0.35rem 0.65rem;
+            border-radius: 6px;
+        }
+        .btn-action {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-muted);
+        }
+        .btn-action:hover {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+        .btn-action.btn-delete:hover {
+            background: rgba(220, 38, 38, .08);
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+        .pagination-wrapper {
+            background: var(--surface-elevated);
+            border-top: 1px solid var(--border);
+            padding: 0.85rem 1.25rem;
+        }
+        .pagination .page-link {
+            border-radius: 8px;
+            margin: 0 2px;
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .pagination .page-item.active .page-link {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+        .pagination .page-link:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+        .modal-content {
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-lg);
+        }
+        .modal-header {
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 1.25rem;
+            background: var(--surface-elevated);
+        }
+        .modal-header .modal-title { font-weight: 700; color: var(--text); }
+        .modal-body .form-label { font-weight: 600; color: var(--text); }
+        .modal-footer { border-top: 1px solid var(--border); padding: 1rem 1.25rem; }
+        .btn-confirm-delete {
+            background: var(--danger);
+            border: none;
+            color: #fff;
+        }
+        .btn-confirm-delete:hover { background: var(--danger-hover); color: #fff; }
+        #emptyState { padding: 3rem 1.5rem; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-header">
+            <div class="d-flex align-items-center gap-3">
+                <h1 class="mb-0">Bảng quản lý sản phẩm</h1>
+                <span id="status" class="small text-muted"></span>
+            </div>
+            <button type="button" class="btn btn-primary-custom" id="btnAddProduct">
+                + Thêm sản phẩm
+            </button>
+        </div>
+
+        <div class="card-filter card mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-semibold">Tìm theo tên</label>
+                        <input type="text" id="searchInput" class="form-control" placeholder="Nhập tên sản phẩm..." autocomplete="off">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold">Sắp xếp</label>
+                        <select id="sortSelect" class="form-select form-select-sm">
+                            <option value="name-asc">Tên A → Z</option>
+                            <option value="name-desc">Tên Z → A</option>
+                            <option value="price-asc">Giá tăng dần</option>
+                            <option value="price-desc">Giá giảm dần</option>
+                            <option value="category-asc">Danh mục A → Z</option>
+                            <option value="category-desc">Danh mục Z → A</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <label class="form-label small fw-semibold">Hiển thị / trang</label>
+                        <select id="perPageSelect" class="form-select form-select-sm">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-table card">
+            <div class="card-body p-0">
+                <div id="emptyState" class="text-center">
+                    <p id="emptyStateText" class="mb-0">Đang tải dữ liệu...</p>
+                </div>
+                <div id="tableWrapper" class="d-none">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 60px;">Ảnh</th>
+                                    <th>ID</th>
+                                    <th>Tên sản phẩm</th>
+                                    <th>Danh mục</th>
+                                    <th>Giá</th>
+                                    <th>Mô tả</th>
+                                    <th style="width: 100px;">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="product-list"></tbody>
+                        </table>
+                    </div>
+                    <div id="paginationWrapper" class="pagination-wrapper d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span id="paginationInfo" class="small text-muted"></span>
+                        <nav aria-label="Phân trang">
+                            <ul id="paginationList" class="pagination pagination-sm mb-0"></ul>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thêm / Sửa sản phẩm -->
+    <div class="modal fade" id="modalProduct" tabindex="-1" aria-labelledby="modalProductLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalProductLabel">Thêm sản phẩm</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="productId" value="">
+                    <div class="mb-3">
+                        <label for="productTitle" class="form-label">Tên sản phẩm</label>
+                        <input type="text" class="form-control" id="productTitle" placeholder="Nhập tên..." required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="productSlug" class="form-label">Slug</label>
+                        <input type="text" class="form-control" id="productSlug" placeholder="ten-san-pham">
+                    </div>
+                    <div class="mb-3">
+                        <label for="productPrice" class="form-label">Giá (VND)</label>
+                        <input type="number" class="form-control" id="productPrice" placeholder="0" min="0" step="1000">
+                    </div>
+                    <div class="mb-3">
+                        <label for="productCategory" class="form-label">Danh mục</label>
+                        <select class="form-select" id="productCategory"></select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="productDescription" class="form-label">Mô tả</label>
+                        <textarea class="form-control" id="productDescription" rows="3" placeholder="Mô tả ngắn..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="productImage" class="form-label">URL ảnh</label>
+                        <input type="url" class="form-control" id="productImage" placeholder="https://...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary-custom" id="btnSaveProduct">Lưu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal xác nhận xóa -->
+    <div class="modal fade" id="modalDelete" tabindex="-1" aria-labelledby="modalDeleteLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalDeleteLabel">Xác nhận xóa</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0 small">Bạn có chắc muốn xóa sản phẩm <strong id="deleteProductName"></strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-confirm-delete" id="btnConfirmDelete">Xóa</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="BTNgay2.js"></script>
+</body>
+</html>
